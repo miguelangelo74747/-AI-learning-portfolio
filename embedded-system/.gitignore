@@ -1,0 +1,10 @@
+# PlatformIO
+.pio/
+.vscode/
+# Logs y figuras generados al probar (guardad en git solo los que vayáis a entregar)
+logs/
+platformio-device-monitor-*.log
+# Python
+__pycache__/
+*.pyc
+.venv/
