@@ -8,6 +8,3 @@ platformio-device-monitor-*.log
 __pycache__/
 *.pyc
 .venv/
-# Simulador compilado
-sim_log
-sim_log.exe

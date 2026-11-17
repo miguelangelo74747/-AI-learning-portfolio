@@ -11,8 +11,7 @@ scalable to Parkinson’s disease monitoring”* (proyecto autopropuesto).
 > y el log registra el inicio, la frecuencia y la amplitud.
 
 **Estado:** el firmware compila y enlaza para ESP32-S3 sin avisos (con `-Wall -Wextra`).
-La parte de cálculo pasa las pruebas en el PC, y los scripts están probados con un
-log simulado. **Todavía no se ha probado en la placa real.** Los umbrales son las
+La parte de cálculo pasa las pruebas en el PC. **Todavía no se ha probado en la placa real.** Los umbrales son las
 primeras estimaciones de la propuesta y se fijarán con vuestras medidas.
 
 ---
@@ -25,10 +24,9 @@ primeras estimaciones de la propuesta y se fijarán con vuestras medidas.
 4. [Compilar y flashear](#4-compilar-y-flashear)
 5. [Uso del dispositivo](#5-uso-del-dispositivo)
 6. [Scripts de Python](#6-scripts-de-python)
-7. [Probar sin la placa](#7-probar-sin-la-placa)
-8. [De dónde sale la evidencia de cada spec](#8-de-dónde-sale-la-evidencia-de-cada-spec)
-9. [Cómo funciona por dentro](#9-cómo-funciona-por-dentro)
-10. [Limitaciones y pendientes](#10-limitaciones-y-pendientes)
+7. [De dónde sale la evidencia de cada spec](#7-de-dónde-sale-la-evidencia-de-cada-spec)
+8. [Cómo funciona por dentro](#8-cómo-funciona-por-dentro)
+9. [Limitaciones y pendientes](#9-limitaciones-y-pendientes)
 
 ---
 
@@ -109,14 +107,13 @@ embedded-system/
 │   ├── tremor_pipeline.{h,cpp} lo que se hace con cada muestra (pasos 3–5 de la propuesta)
 │   └── log_format.{h,cpp}      formato de las líneas del log
 ├── test/test_tremor/           pruebas unitarias (pio test -e native)
-└── tools/                      scripts de Python y simulador
+└── tools/                      scripts de Python
     ├── log_serial.py           grabar el log desde el puerto serie
     ├── analyze_log.py          informe: Spec 01–04, episodios, prueba 7, ensayos
     ├── plot_log.py             gráficas del log y espectro de una ventana
     ├── tremorlog.py            lector del log (módulo)
     ├── tremor_ref.py           mismo algoritmo en numpy (módulo)
-    ├── requirements.txt
-    └── host_sim/sim_log.cpp    genera un log simulado con el código real de lib/tremor
+    └── requirements.txt
 ```
 
 ---
@@ -190,9 +187,10 @@ Necesitan un compilador de C++ en el PC (gcc/clang; en Windows, MinGW).
 | **Ámbar fijo** | Episodio de temblor: desde que se cumple la regla hasta 2 s sin cumplirla |
 | **Rojo parpadeando a 2 Hz** | Fallo del sensor: WHO_AM_I ≠ 0x68, configuración mal leída, 10 lecturas fallidas seguidas, DATA_RDY muerto o giróscopo congelado 1 s. Reintenta cada 1 s y vuelve a verde tras 10 lecturas buenas |
 
-Tiempos que se esperan (medidos con el simulador): las métricas se calculan sobre los últimos
-2.56 s, así que el ámbar se enciende ≈ 3.5–4 s después de empezar una oscilación clara y
-se apaga ≈ 3.5 s después de que termine (la ventana tarda en vaciarse y luego hacen falta 2 s sin temblor).
+Latencia: el ámbar no puede encenderse antes de 6 ventanas positivas seguidas (3 s), más lo que tarda
+la ventana de 2.56 s en llenarse de temblor. La propuesta espera 3–5 s desde el inicio y se mide en el
+vídeo de la prueba 1. Al terminar el temblor, el ámbar sigue hasta que la ventana deja de verlo y pasan
+2 s más (4 ventanas).
 
 **Teclas por el puerto serie** (desde `pio device monitor` o `log_serial.py`):
 
@@ -302,36 +300,7 @@ python tools/plot_log.py logs/prueba1_4hz.log --spectrum 4049
 
 ---
 
-## 7. Probar sin la placa
-
-`tools/host_sim/sim_log.cpp` genera un log con **el mismo código de `lib/tremor`** y el mismo formato
-que la placa, a partir de señales sintéticas. El guion dura 200 s: reposo, temblor de 5 Hz, temblor de 4 Hz,
-oscilación de 2 Hz, brazo extendido a 9.5 Hz, escritura, un cable SDA suelto durante 5 s y reposo.
-Sirve para aprender a usar los scripts y saber qué esperar. **No sustituye a las medidas reales:**
-los tiempos son simulados.
-
-```bash
-g++ -std=gnu++17 -O2 -Iinclude -Ilib/tremor/src tools/host_sim/sim_log.cpp lib/tremor/src/*.cpp -o sim_log
-```
-
-```bash
-mkdir -p logs && ./sim_log > logs/sim.log
-```
-
-```bash
-python tools/analyze_log.py logs/sim.log --by-marker
-```
-
-```bash
-python tools/plot_log.py logs/sim.log
-```
-
-Resultado esperado: 2 episodios (5 Hz y 4 Hz) y ninguno con 2 Hz, 9.5 Hz ni escritura;
-1 fallo del sensor con 525 muestras perdidas; la placa y numpy coinciden en todas las ventanas.
-
----
-
-## 8. De dónde sale la evidencia de cada spec
+## 7. De dónde sale la evidencia de cada spec
 
 | Spec | Qué se pide | Evidencia |
 |---|---|---|
@@ -346,7 +315,7 @@ el LED en el plano. Las líneas `L` del log ayudan a sincronizar.
 
 ---
 
-## 9. Cómo funciona por dentro
+## 8. Cómo funciona por dentro
 
 ```
 temporizador HW (10 000 µs) ──notificación──▶ samplingTask (prioridad 20)
@@ -375,7 +344,7 @@ Para cada ventana de 256 muestras (2.56 s, resolución de 0.39 Hz):
 
 ---
 
-## 10. Limitaciones y pendientes
+## 9. Limitaciones y pendientes
 
 * **No se ha probado aún en hardware.** El primer paso es flashear y comprobar el LED (pin 48 o 38, ver la decisión 1),
   la lectura del sensor (cabecera `C` y líneas `S`) y la Spec 04 con una grabación de 10 min.
